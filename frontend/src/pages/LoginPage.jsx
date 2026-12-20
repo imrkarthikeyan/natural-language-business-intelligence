@@ -1,0 +1,9 @@
+import { useState } from 'react'
+import api from '../services/api'
+import { BarChart3 } from 'lucide-react'
+
+export default function LoginPage({onLogin}){
+  const [mode,setMode]=useState('login'),[form,setForm]=useState({name:'',email:'',password:'',companyId:'1'}),[error,setError]=useState('')
+  const submit=async(e)=>{e.preventDefault();setError('');try{const url=mode==='login'?'/auth/login':'/auth/register';const payload=mode==='login'?{email:form.email,password:form.password}:{...form,companyId:Number(form.companyId)};const {data}=await api.post(url,payload);onLogin(data)}catch(err){setError(err.response?.data?.message||'Unable to sign in')}}
+  return <div className="login-page"><div className="login-card"><div className="brand-mark large"><BarChart3/></div><h1>Smart Dashboard Builder</h1><p>Turn business questions into live analytics.</p><div className="auth-toggle"><button className={mode==='login'?'active':''} onClick={()=>setMode('login')}>Sign in</button><button className={mode==='register'?'active':''} onClick={()=>setMode('register')}>Register</button></div><form onSubmit={submit}>{mode==='register'&&<input placeholder="Full name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/>}<input type="email" placeholder="Email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/><input type="password" placeholder="Password" minLength={8} required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/>{mode==='register'&&<input type="number" min="1" placeholder="Company ID" value={form.companyId} onChange={e=>setForm({...form,companyId:e.target.value})}/>}<button className="primary" type="submit">{mode==='login'?'Sign in':'Create account'}</button></form>{error&&<div className="error">{error}</div>}</div></div>
+}

@@ -1,0 +1,48 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dashboard_app}
+      MYSQL_USER: ${MYSQL_USERNAME:-dashboard}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dashboard}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    expose: ["3306"]
+    volumes: ["./mysql/init:/docker-entrypoint-initdb.d"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.12
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USERNAME:-analytics_readonly}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-dashboard}
+    ports: ["8123:8123", "9000:9000"]
+    volumes: ["./clickhouse/init:/docker-entrypoint-initdb.d"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping | grep Ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  backend:
+    build: ./backend
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dashboard_app}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-dashboard}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dashboard}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_USERNAME: ${CLICKHOUSE_USERNAME:-analytics_readonly}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-dashboard}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-long-random-secret-at-least-32-characters}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    ports: ["8081:8080"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+  frontend:
+    build: ./frontend
+    ports: ["5173:80"]
+    depends_on: [backend]
